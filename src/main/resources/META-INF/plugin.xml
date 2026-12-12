@@ -49,6 +49,14 @@
     ]]></description>
 
     <change-notes><![CDATA[
+        <h3>0.2.2</h3>
+        <p>PhpStorm on Windows now finds the Lerd site when it opens a WSL project natively,
+        uses Lerd's php.exe as the CLI interpreter and maps the Xdebug server to the WSL
+        paths. Running PHPUnit and other tools through php.exe needs the next Lerd release.</p>
+        <p>The Xdebug server is created with PhpStorm's Xdebug debugger instead of showing as
+        Zend Debugger, and turning Xdebug on waits for Lerd to restart PHP instead of
+        reporting Lerd as unreachable.</p>
+
         <h3>0.2.1</h3>
         <p>The new Lerd logo, on the plugin icon and the tool window.</p>
 
