@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
 import java.nio.charset.StandardCharsets
+import java.time.Duration
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -42,8 +43,13 @@ class LerdClientTest {
             seen += ex
             respond(ex, 500, "something went wrong\n", "text/plain")
         }
+        server.createContext("/api/sites") { ex ->
+            Thread.sleep(SLOW_MS)
+            respond(ex, 200, "[]")
+        }
         server.createContext("/api/xdebug/") { ex ->
             seen += ex
+            if (ex.requestURI.path.startsWith("/api/xdebug/8.3/")) Thread.sleep(SLOW_MS)
             val body = if (ex.requestURI.path.startsWith("/api/xdebug/8.9/")) {
                 """{"ok":false,"error":"php 8.9 is not installed"}"""
             } else {
@@ -130,9 +136,21 @@ class LerdClientTest {
     }
 
     @Test
+    fun `an xdebug toggle waits out an FPM restart slower than a read may take`() {
+        LerdClient(Duration.ofMillis(SLOW_MS / 4)) { "http://127.0.0.1:${server.address.port}" }.use { impatient ->
+            assertEquals("Lerd is not reachable", (impatient.sites() as LerdResult.Err).message)
+            assertTrue(impatient.xdebug("8.3", true) is LerdResult.Ok)
+        }
+    }
+
+    @Test
     fun `an xdebug toggle lerd refuses is an error`() {
         val result = client.xdebug("8.9", true)
 
         assertEquals("php 8.9 is not installed", (result as LerdResult.Err).message)
+    }
+
+    private companion object {
+        const val SLOW_MS = 1200L
     }
 }

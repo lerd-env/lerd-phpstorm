@@ -110,6 +110,11 @@ a project Lerd does not know.
 PhpStorm 2025.2 or newer, and Lerd running on the same machine. No account, no
 token, no daemon of its own.
 
+On Windows, Lerd runs inside WSL. Open the project from its `\\wsl.localhost`
+path; the plugin finds the site there and points the CLI interpreter at the
+`php.exe` Lerd installs in `%LOCALAPPDATA%\lerd\bin`, which runs the site's PHP
+inside the distro.
+
 ## Install
 
 In PhpStorm, **Settings > Plugins > Marketplace**, search for **Lerd**, install,

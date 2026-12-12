@@ -21,6 +21,7 @@ import java.time.Duration
  * without rebuilding the client.
  */
 class LerdClient(
+    private val requestTimeout: Duration = Duration.ofSeconds(10),
     private val baseUrl: () -> String = { DEFAULT_BASE_URL },
 ) : AutoCloseable {
     private val http: HttpClient = HttpClient.newBuilder()
@@ -90,7 +91,8 @@ class LerdClient(
     /** Turns Xdebug on or off for a PHP version; lerd restarts that version's FPM. */
     fun xdebug(version: String, enabled: Boolean): LerdResult<Unit> {
         val path = "/api/xdebug/${encode(version)}/${if (enabled) "on" else "off"}"
-        return post(path, emptyMap()) { body ->
+        // The toggle answers only after every worker on that version has restarted.
+        return post(path, emptyMap(), RESTART_TIMEOUT) { body ->
             val parsed = runCatching { LerdJson.format.decodeFromString<SiteActionResponse>(body) }.getOrNull()
             if (parsed != null && !parsed.ok) throw LerdApiException(parsed.error ?: "the toggle failed")
         }
@@ -126,20 +128,29 @@ class LerdClient(
     private fun <T> get(path: String, parse: (String) -> T): LerdResult<T> =
         send(request(path, emptyMap()).GET().build(), parse)
 
-    private fun <T> post(path: String, params: Map<String, String>, parse: (String) -> T): LerdResult<T> =
+    private fun <T> post(
+        path: String,
+        params: Map<String, String>,
+        timeout: Duration = requestTimeout,
+        parse: (String) -> T,
+    ): LerdResult<T> =
         send(
-            request(path, params)
+            request(path, params, timeout)
                 .header(CSRF_HEADER, "1")
                 .POST(HttpRequest.BodyPublishers.noBody())
                 .build(),
             parse,
         )
 
-    private fun request(path: String, params: Map<String, String>): HttpRequest.Builder {
+    private fun request(
+        path: String,
+        params: Map<String, String>,
+        timeout: Duration = requestTimeout,
+    ): HttpRequest.Builder {
         val query = params.entries.joinToString("&") { "${encode(it.key)}=${encode(it.value)}" }
         val url = baseUrl().trimEnd('/') + path + if (query.isEmpty()) "" else "?$query"
         return HttpRequest.newBuilder(URI.create(url))
-            .timeout(Duration.ofSeconds(REQUEST_TIMEOUT_SECONDS))
+            .timeout(timeout)
             .header("Accept", "application/json")
     }
 
@@ -187,7 +198,7 @@ class LerdClient(
     companion object {
         const val DEFAULT_BASE_URL: String = "http://127.0.0.1:7073"
         private const val CSRF_HEADER = "X-Lerd-CSRF"
-        private const val REQUEST_TIMEOUT_SECONDS = 10L
+        private val RESTART_TIMEOUT: Duration = Duration.ofMinutes(2)
     }
 }
 

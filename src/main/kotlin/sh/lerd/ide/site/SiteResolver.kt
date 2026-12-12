@@ -38,17 +38,34 @@ data class ResolvedSite(
 object SiteResolver {
     fun resolve(sites: List<LerdSite>, projectPath: Path): ResolvedSite? {
         val project = canonical(projectPath)
+        return deepest(sites) { path ->
+            canonical(Path.of(path)).takeIf { project.startsWith(it) }?.nameCount
+        }
+    }
 
+    /**
+     * The same match for a project opened through WSL, whose path is the
+     * distro's. Compared as strings: a Windows JVM would resolve /home against
+     * the current drive, and it cannot follow symlinks inside the distro.
+     */
+    fun resolveLinux(sites: List<LerdSite>, linuxPath: String): ResolvedSite? {
+        val project = linuxPath.trimEnd('/') + "/"
+        return deepest(sites) { path ->
+            val candidate = path.trimEnd('/') + "/"
+            if (project.startsWith(candidate)) candidate.count { it == '/' } else null
+        }
+    }
+
+    /** The site or worktree whose path [depth] matches most deeply; depth is null for no match. */
+    private fun deepest(sites: List<LerdSite>, depth: (String) -> Int?): ResolvedSite? {
         var best: ResolvedSite? = null
         var bestDepth = -1
 
         fun consider(candidatePath: String?, resolved: () -> ResolvedSite) {
             val path = candidatePath?.takeIf { it.isNotBlank() } ?: return
-            val canonical = canonical(Path.of(path))
-            if (!project.startsWith(canonical)) return
-            val depth = canonical.nameCount
-            if (depth > bestDepth) {
-                bestDepth = depth
+            val d = depth(path) ?: return
+            if (d > bestDepth) {
+                bestDepth = d
                 best = resolved()
             }
         }

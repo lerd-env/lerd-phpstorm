@@ -10,6 +10,7 @@ import com.intellij.util.messages.Topic
 import sh.lerd.ide.api.LerdClient
 import sh.lerd.ide.api.LerdEvents
 import sh.lerd.ide.api.LerdResult
+import sh.lerd.ide.api.LerdSite
 import sh.lerd.ide.api.LerdStatus
 import sh.lerd.ide.settings.LerdSettings
 import java.nio.file.Path
@@ -67,14 +68,19 @@ class LerdSiteService(private val project: Project) : Disposable {
 
     private fun read(): LerdState {
         val base = project.basePath ?: return LerdState()
-        val projectPath = Path.of(base)
+        val wsl = WslPaths.parse(base)
+        val resolve: (List<LerdSite>) -> ResolvedSite? = if (wsl != null) {
+            { sites -> SiteResolver.resolveLinux(sites, wsl.linuxPath) }
+        } else {
+            { sites -> SiteResolver.resolve(sites, Path.of(base)) }
+        }
 
         val sites = client.sites()
         if (sites is LerdResult.Ok) {
             val status = client.status().valueOrNull()
             return LerdState(
                 daemonReachable = true,
-                site = SiteResolver.resolve(sites.value, projectPath),
+                site = resolve(sites.value),
                 status = status,
             )
         }
@@ -82,9 +88,10 @@ class LerdSiteService(private val project: Project) : Disposable {
         // lerd is stopped. The registry still knows whether this project is one
         // of its sites, which is the difference between "start lerd" and
         // staying quiet.
+        val registry = if (wsl != null) WindowsSide.installed()?.registry() else SitesRegistry.defaultPath()
         return LerdState(
             daemonReachable = false,
-            site = SiteResolver.resolve(SitesRegistry.read(), projectPath),
+            site = registry?.let { resolve(SitesRegistry.read(it)) },
         )
     }
 

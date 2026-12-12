@@ -3,7 +3,9 @@ package sh.lerd.ide.php
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.SystemInfo
 import sh.lerd.ide.site.LerdState
+import sh.lerd.ide.site.WindowsSide
 import com.jetbrains.php.config.PhpProjectWorkspaceConfiguration
 import com.jetbrains.php.config.interpreters.PhpInterpreter
 import com.jetbrains.php.config.interpreters.PhpInterpretersManagerImpl
@@ -54,6 +56,9 @@ object PhpInterpreterSync {
     }
 
     private fun shimPath(): Path? {
+        // On Windows the shim lives in the distro; lerd.exe's php.exe twin runs it
+        // there and translates the paths PhpStorm passes.
+        if (SystemInfo.isWindows) return WindowsSide.installed()?.php()
         val xdg = System.getenv("XDG_DATA_HOME")?.takeIf { it.isNotBlank() }
         val base = xdg?.let { Path.of(it) } ?: Path.of(System.getProperty("user.home"), ".local", "share")
         return base.resolve("lerd").resolve("bin").resolve("php").takeIf { Files.isExecutable(it) }
