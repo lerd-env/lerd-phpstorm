@@ -5,6 +5,7 @@ import com.intellij.execution.filters.OpenFileHyperlinkInfo
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
+import sh.lerd.ide.site.WslPaths
 
 /** Turns the file references in a log line into links into the editor. */
 class LerdLogFilter(
@@ -28,6 +29,6 @@ class LerdLogFilter(
     }
 
     private fun resolve(path: String): VirtualFile? =
-        LogPaths.candidates(path, siteRoot())
+        LogPaths.candidates(path, siteRoot(), project.basePath?.let(WslPaths::parse))
             .firstNotNullOfOrNull { LocalFileSystem.getInstance().findFileByPath(it) }
 }

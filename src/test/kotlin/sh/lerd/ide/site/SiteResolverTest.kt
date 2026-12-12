@@ -133,4 +133,18 @@ class SiteResolverTest {
         assertEquals("8.4", resolved?.phpVersion)
         assertTrue(resolved?.isWorktree == true)
     }
+
+    @Test
+    fun `a project opened through WSL matches lerd's linux paths`() {
+        val sites = listOf(
+            LerdSite(name = "app", domain = "app.test", path = "/home/dev/Lerd/app"),
+            LerdSite(name = "api", domain = "api.test", path = "/home/dev/Lerd/app/packages/api"),
+            LerdSite(name = "apple", domain = "apple.test", path = "/home/dev/Lerd/apple"),
+        )
+
+        assertEquals("app", SiteResolver.resolveLinux(sites, "/home/dev/Lerd/app")?.site?.name)
+        assertEquals("api", SiteResolver.resolveLinux(sites, "/home/dev/Lerd/app/packages/api/src")?.site?.name)
+        assertEquals("apple", SiteResolver.resolveLinux(sites, "/home/dev/Lerd/apple")?.site?.name)
+        assertNull(SiteResolver.resolveLinux(sites, "/home/dev/Lerd/ap"))
+    }
 }
